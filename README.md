@@ -1,27 +1,27 @@
-# Сравнение kernelcache в iOS 27.1–27.3 beta 1
+# iOS Kernelcache Comparison
 
-Отчёт сравнивает размер и SHA-256 28 файлов `kernelcache.release.*`, извлечённых из удалённых IPSW через `ipsw download appledb --kernel`. Диапазон охватывает публичные выпуски, бета-версии и RC. AppleDB называет первую бету 27.3 `27.3 beta`; её BuildID — `24C5037i`.
+This report compares the byte sizes and SHA-256 digests of 28 `kernelcache.release.*` files extracted from remote IPSWs. The range runs from iOS 27.1 through iOS 27.3 beta 1 and includes public releases, betas, and release candidates. AppleDB lists the first 27.3 beta as `27.3 beta`, build `24C5037i`.
 
-| Модель | Идентификатор | Файлов |
+| Model | Product identifier | Files |
 | --- | --- | ---: |
 | iPhone 17 Pro Max | `iPhone18,2` | 8 |
 | iPhone 18 Pro Max (US) | `iPhone19,3` | 8 |
 | iPhone 18 Pro Max (Global) | `iPhone19,7` | 8 |
 | iPhone Duo | `iPhone19,4` | 4 |
 
-Выборка основана на [снимке AppleDB](https://github.com/littlebyteorg/appledb/commit/a25e59c7c653e5048648adf814ca5edef9b37587). Для iPhone Duo у сборок `24A94229` и `24A94232` нет источников в AppleDB, а для `24B91016` указан только OTA. Эти сборки отсутствуют в отчёте.
+The sample uses this [AppleDB snapshot](https://github.com/littlebyteorg/appledb/commit/a25e59c7c653e5048648adf814ca5edef9b37587). AppleDB has no sources for iPhone Duo builds `24A94229` and `24A94232`, and lists only OTA sources for `24B91016`. The report omits those three builds.
 
-## Данные
+## Results
 
-- [coverage.csv](coverage.csv) перечисляет включённые сочетания BuildID и модели.
-- [manifest.csv](manifest.csv) хранит по одной строке на файл. Поля `bytes` и `sha256` относятся ко всему извлечённому файлу.
-- [pairs.csv](pairs.csv) содержит все 378 неупорядоченных пар. Стороны пары идентифицируются по BuildID и модели. `delta_bytes` равен размеру правого файла минус размер левого. `same_size` и `same_sha256` показывают совпадение размера и SHA-256 соответственно.
+One of the 378 unordered pairs has the same size and SHA-256 digest. It is the iPhone Duo and iPhone 18 Pro Max (Global) pair on iOS 27.3 beta 1, build `24C5037i`. Another 17 pairs have the same size and different digests. The remaining 360 differ in both size and digest.
 
-У одной пары совпали размер и SHA-256. У 17 пар совпал размер, а SHA-256 различается. У остальных 360 пар различаются оба поля.
+- [coverage.csv](coverage.csv) lists the build and model combinations in the sample.
+- [manifest.csv](manifest.csv) records the size in bytes and SHA-256 digest of each complete extracted file.
+- [pairs.csv](pairs.csv) lists each unordered pair once. Each side is identified by its build and model. The `delta_bytes` column subtracts the left size from the right size. The `same_size` and `same_sha256` columns give the corresponding equality checks.
 
-## Воспроизведение
+## Reproduce the report
 
-Нужны PowerShell и [ipsw](https://github.com/blacktop/ipsw). В корне репозитория выполни:
+Install PowerShell and [ipsw](https://github.com/blacktop/ipsw), then run the following commands from the repository root.
 
 ```powershell
 $root = Join-Path (Get-Location) 'firmware'
@@ -30,10 +30,10 @@ foreach ($row in (Import-Csv .\coverage.csv)) {
     ipsw download appledb --os iOS --type ipsw --build $row.build `
         --device $row.device --kernel --confirm --output $out
     if ($LASTEXITCODE -ne 0) {
-        throw "Ошибка извлечения: $($row.build) $($row.device)"
+        throw "Extraction failed for $($row.build) $($row.device)"
     }
 }
 .\Compare-Kernelcache.ps1 -InputRoot $root
 ```
 
-Скрипт ищет по одному непустому `kernelcache.release.<идентификатор>` на строку охвата и пересоздаёт оба отчёта. Папка `firmware/` исключена из Git. Доступность старых URL при повторном запуске зависит от CDN Apple и текущих данных AppleDB.
+The script expects one nonempty `kernelcache.release.<product identifier>` file per coverage row and regenerates the two comparison reports. Git ignores the local `firmware/` directory. Reproduction depends on the current AppleDB records and availability of the linked IPSWs.
